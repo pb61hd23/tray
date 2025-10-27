@@ -1,0 +1,112 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Current File",
+            "request": "launch",
+            "mainClass": "${file}"
+        },
+        {
+            "type": "java",
+            "name": "JXTrayIcon",
+            "request": "launch",
+            "mainClass": "org.jdesktop.swinghelper.tray.JXTrayIcon",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "App",
+            "request": "launch",
+            "mainClass": "qz.App",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "Fetcher",
+            "request": "launch",
+            "mainClass": "qz.build.Fetcher",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "JLink",
+            "request": "launch",
+            "mainClass": "qz.build.JLink",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "CachedObject",
+            "request": "launch",
+            "mainClass": "qz.common.CachedObject",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "TrayManager",
+            "request": "launch",
+            "mainClass": "qz.common.TrayManager",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "InstallerTests",
+            "request": "launch",
+            "mainClass": "qz.installer.InstallerTests",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "AppFinderTests",
+            "request": "launch",
+            "mainClass": "qz.installer.browser.AppFinderTests",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "ProvisionerInstallerTests",
+            "request": "launch",
+            "mainClass": "qz.installer.provision.ProvisionerInstallerTests",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "WebAppTest",
+            "request": "launch",
+            "mainClass": "qz.printer.action.WebAppTest",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "NativePrinterTests",
+            "request": "launch",
+            "mainClass": "qz.printer.info.NativePrinterTests",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "JsonWriterTests",
+            "request": "launch",
+            "mainClass": "qz.utils.JsonWriterTests",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "PrintSocketServer",
+            "request": "launch",
+            "mainClass": "qz.ws.PrintSocketServer",
+            "projectName": "tray_808573c3"
+        },
+        {
+            "type": "java",
+            "name": "SubstitutionsTests",
+            "request": "launch",
+            "mainClass": "qz.ws.substitutions.SubstitutionsTests",
+            "projectName": "tray_808573c3"
+        }
+    ]
+}

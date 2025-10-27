@@ -184,6 +184,11 @@ public class JXTrayIcon extends TrayIcon {
                     iconSize.height *= winScale;
                 }
                 break;
+            case LINUX:
+            case SOLARIS:
+            case UNKNOWN:
+            case ALL:
+                break;
         }
         return iconSize;
     }

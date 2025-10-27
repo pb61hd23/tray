@@ -26,13 +26,14 @@ import java.util.Enumeration;
  * Wrap handling of X509Certificate, PrivateKey and KeyStore conversion
  */
 public class KeyPairWrapper {
-    public enum Type {CA, SSL}
+    public enum Type { SSL, CA }
 
     private Type type;
-    private PrivateKey key;
+    private KeyStore keyStore;
+    private String alias;
     private char[] password;
     private X509Certificate cert;
-    private KeyStore keyStore; // for SSL
+    private PrivateKey key;
 
     public KeyPairWrapper(Type type) {
         this.type = type;

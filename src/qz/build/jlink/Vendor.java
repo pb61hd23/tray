@@ -101,6 +101,12 @@ public enum Vendor implements Parsable {
                     case AMAZON:
                     case AZUL:
                         return "macosx";
+                case ECLIPSE:
+                    break;
+                case IBM:
+                    break;
+                default:
+                    break;
                 }
             default:
                 return platform.value();

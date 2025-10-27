@@ -14,6 +14,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.eclipse.jetty.http.HttpVersion;
 import org.eclipse.jetty.server.*;
+import org.eclipse.jetty.server.handler.ContextHandler;
+import org.eclipse.jetty.server.handler.HandlerList;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.eclipse.jetty.util.MultiException;
@@ -108,7 +110,18 @@ public class PrintSocketServer {
                 context.addServlet(httpServlet, "/");
                 context.addServlet(httpServlet, "/json");
 
-                server.setHandler(context);
+                // Add REST API handler
+                RestApiServer restHandler = new RestApiServer(certManager);
+                ContextHandler restContext = new ContextHandler("/api");
+                restContext.setHandler(restHandler);
+                
+                HandlerList handlers = new HandlerList();
+                handlers.setHandlers(new Handler[] { 
+                    restContext,
+                    context
+                });
+                server.setHandler(handlers);
+
                 server.setStopAtShutdown(true);
                 server.start();
 

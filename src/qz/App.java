@@ -13,6 +13,7 @@ import org.apache.logging.log4j.core.layout.PatternLayout;
 import qz.build.provision.params.Phase;
 import qz.common.Constants;
 import qz.installer.Installer;
+import qz.installer.certificate.CertificateDownloader;
 import qz.installer.certificate.CertificateManager;
 import qz.installer.certificate.ExpiryTask;
 import qz.installer.certificate.KeyPairWrapper;
@@ -49,13 +50,32 @@ public class App {
 
         CertificateManager certManager = null;
         try {
-            // Gets and sets the SSL info, properties file
-            certManager = Installer.getInstance().certGen(false);
+            // Get POS endpoint
+            String posEndpoint = getPosEndpoint();
+            if (posEndpoint == null) {
+                throw new Exception("POS_ENDPOINT not configured");
+            }
+
+            // Download root certificate from POS backend
+            CertificateDownloader downloader = new CertificateDownloader(posEndpoint);
+            X509Certificate rootCert = downloader.downloadCertificate();
+            
+            // Save certificate to permanent location
+            File certFile = new File(FileUtilities.USER_DIR.toString(), Constants.ROOT_CERT_FILE);
+            File nullFile = null;
+            certManager = new CertificateManager(nullFile, nullFile);
+            certManager.writeCertificate(rootCert, certFile);
+            
+            // Initialize certificate manager
+            certManager = new CertificateManager(certFile, (File)null);
             trayProperties = certManager.getProperties();
-            // Reoccurring (e.g. hourly) cert expiration check
+            
+            // Schedule periodic certificate refresh
             new ExpiryTask(certManager).schedule();
+
         } catch(Exception e) {
-            log.error("Something went critically wrong loading HTTPS", e);
+            log.error("Failed to initialize certificates: {}", e.getMessage());
+            System.exit(1);
         }
         Installer.getInstance().addUserSettings();
 
@@ -63,12 +83,13 @@ public class App {
         NetworkUtilities.setPreferences(certManager.getProperties());
         SingleInstanceChecker.setPreferences(certManager.getProperties());
 
-        // Linux needs the cert installed in user-space on every launch for Chrome SSL to work
-        if(!SystemUtilities.isWindows() && !SystemUtilities.isMac()) {
+        // On Linux (and other non‑Windows/Mac), install the CA into user store so browsers will trust it:
+        if (!SystemUtilities.isWindows() && !SystemUtilities.isMac()) {
             X509Certificate caCert = certManager.getKeyPair(KeyPairWrapper.Type.CA).getCert();
-            // Only install if a CA cert exists (e.g. one we generated)
-            if(caCert != null) {
-                NativeCertificateInstaller.getInstance().install(certManager.getKeyPair(KeyPairWrapper.Type.CA).getCert());
+            if (caCert != null) {
+                NativeCertificateInstaller
+                    .getInstance()
+                    .install(certManager.getKeyPair(KeyPairWrapper.Type.CA).getCert());
             }
         }
 
@@ -125,5 +146,13 @@ public class App {
         fileAppender.start();
 
         LoggerUtilities.getRootLogger().addAppender(fileAppender);
+    }
+
+    private static String getPosEndpoint() {
+        String endpoint = PrefsSearch.getString(ArgValue.POS_ENDPOINT);
+        if (endpoint == null || endpoint.trim().isEmpty()) {
+            return "https://f90785ff-98e1-4074-a187-db09bf340061-00-2og8nfv30em1t.picard.replit.dev/api/certificates/root.pem";
+        }
+        return endpoint;
     }
 }

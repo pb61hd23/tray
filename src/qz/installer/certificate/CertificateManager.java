@@ -44,6 +44,12 @@ import java.security.*;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.*;
+import java.util.stream.Collectors;
+import java.nio.charset.StandardCharsets;
+import java.security.Signature;
+import java.util.Base64;
+
+import javax.servlet.http.HttpServletRequest;
 
 import static qz.utils.FileUtilities.*;
 import static qz.installer.certificate.KeyPairWrapper.Type.*;
@@ -87,34 +93,31 @@ public class CertificateManager {
     /**
      * For internal certs
      */
-    public CertificateManager(boolean forceNew, String ... hostNames) throws IOException, GeneralSecurityException, OperatorException {
+    public CertificateManager(boolean forceNew, String... hostNames) throws IOException, GeneralSecurityException, OperatorException {
         Security.addProvider(new BouncyCastleProvider());
         sslKeyPair = new KeyPairWrapper(SSL);
-        caKeyPair = new KeyPairWrapper(CA);
+        caKeyPair  = new KeyPairWrapper(CA);
 
         if (!forceNew) {
-            // order is important: ssl, ca
+            // Attempt to load existing keystore entries for SSL + CA
             properties = loadProperties(sslKeyPair, caKeyPair);
         }
 
-        if(properties == null) {
-            log.warn("Warning, SSL properties won't be loaded from disk... we'll try to create them...");
-
+        if (properties == null) {
+            // No existing keystore ⇒ build new CA & SSL cert chain
             CertificateChainBuilder cb = new CertificateChainBuilder(hostNames);
-            caKeyPair = cb.createCaCert();
+            caKeyPair  = cb.createCaCert();
             sslKeyPair = cb.createSslCert(caKeyPair);
 
-            // Create CA
+            // Persist CA
             properties = createKeyStore(CA)
-                    .writeCert(CA)
-                    .writeKeystore(null, CA);
-
-            // Create SSL
+                            .writeCert(CA)
+                            .writeKeystore(null, CA);
+            // Persist SSL
             properties = createKeyStore(SSL)
-                    .writeCert(SSL)
-                    .writeKeystore(properties, SSL);
-
-            // Save properties
+                            .writeCert(SSL)
+                            .writeKeystore(properties, SSL);
+            // Save .properties with keystore paths/passwords
             saveProperties();
         }
     }
@@ -318,7 +321,7 @@ public class CertificateManager {
 
         writeCert(keyPair.getCert(), certFile);
         FileUtilities.inheritParentPermissions(certFile.toPath());
-        if(keyPair.getType() == CA) {
+        if (keyPair.getType() == CA) {
             needsInstall = true;
         }
         return this;
@@ -474,5 +477,48 @@ public class CertificateManager {
             log.info("Email address {} was not found.  Assuming the certificate is manually installed, we won't try to renew it.", Constants.ABOUT_EMAIL);
         }
         return false;
+    }
+
+    public boolean verifySignature(HttpServletRequest request, String signature) {
+        try {
+            if (signature == null || signature.isEmpty()) {
+                log.warn("Missing signature header");
+                return false;
+            }
+        String path = request.getRequestURI();
+        // Get the request data that was signed
+        String timestamp = request.getHeader("X-Request-Timestamp");
+        String method = request.getMethod();
+        String body = request.getReader().lines().collect(Collectors.joining());
+            
+            // Reconstruct the signed string
+            String signedData = method + "\n" + 
+                               path + "\n" + 
+                               timestamp + "\n" +
+                               body;
+
+            // Decode the base64 signature
+            byte[] signatureBytes = Base64.getDecoder().decode(signature);
+            
+            // Create signature instance using certificate's public key
+            Signature sig = Signature.getInstance("SHA256withRSA");
+            sig.initVerify(sslKeyPair.getCert().getPublicKey());
+            sig.update(signedData.getBytes(StandardCharsets.UTF_8));
+
+            boolean valid = sig.verify(signatureBytes);
+            if (!valid) {
+                log.warn("Invalid signature for request to {}", path);
+            }
+            return valid;
+
+        } catch(Exception e) {
+            log.error("Error verifying request signature", e);
+            return false;
+        }
+    }
+
+    public void writeCertificate(X509Certificate posCert, File certFile) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'writeCertificate'");
     }
 }

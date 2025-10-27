@@ -37,7 +37,8 @@ import static qz.utils.FileUtilities.*;
  * - Used by PrintSocketServer at startup to ensure SSL is functioning
  */
 public abstract class Installer {
-    protected static final Logger log = LogManager.getLogger(Installer.class);
+    private static final Logger log = LogManager.getLogger(Installer.class);
+    private static Installer instance = null;
 
     // Silence prompts within our control
     public static boolean IS_SILENT =  "1".equals(System.getenv(DATA_DIR + "_silent"));
@@ -59,8 +60,6 @@ public abstract class Installer {
 
     public abstract void setDestination(String destination);
     public abstract String getDestination();
-
-    private static Installer instance;
 
     public static Installer getInstance() {
         if(instance == null) {
@@ -279,6 +278,7 @@ public abstract class Installer {
      * Checks, and if needed generates an SSL for the system
      */
     public CertificateManager certGen(boolean forceNew, String... hostNames) throws Exception {
+        log.info("Setting up HTTPS Certificate {}...", forceNew ? "clean" : "from disk");
         CertificateManager certificateManager = new CertificateManager(forceNew, hostNames);
         boolean needsInstall = certificateManager.needsInstall();
         try {
@@ -371,7 +371,7 @@ public abstract class Installer {
                     websocketPorts = WebsocketPorts.parseFromSteps(provisionInstaller.getSteps());
             }
         } catch(Exception e) {
-            log.warn("An error occurred invoking provision \"phase\": \"{}\"", phase, e);
+            log.warn("An error occurred invoking provision \"phase\": {}", phase, e);
         }
         return this;
     }

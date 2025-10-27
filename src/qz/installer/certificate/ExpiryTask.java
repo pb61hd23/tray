@@ -62,7 +62,6 @@ public class ExpiryTask extends TimerTask {
         this.certProvider = findCertProvider();
     }
 
-    @Override
     public void run() {
         // Check for expiration
         ExpiryState state = getExpiry(certificateManager.getSslKeyPair().getCert());

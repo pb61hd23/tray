@@ -100,4 +100,9 @@ public class Constants {
     public static final Integer[] DEFAULT_WSS_PORTS = {8181, 8282, 8383, 8484};
     public static final Integer[] DEFAULT_WS_PORTS = {8182, 8283, 8384, 8485};
     public static final Integer[] CUPS_RSS_PORTS = {8586, 8687, 8788, 8889};
+
+    // Certificate paths and config
+    public static final String ROOT_CERT_FILE = "root.crt";
+    public static final String ROOT_CERT_PATH = "/api/certificates/root.pem";
+    public static final long CERT_REFRESH_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 }

@@ -57,6 +57,12 @@ public enum ArgValue {
             "provision"),
 
     // Parameter stubs
+    // URL to download POS certificate from
+    POS_ENDPOINT(PREFERENCES, "URL endpoint to download the POS system's public certificate from", null,
+        "https://pos.example.com/api/certificate",
+        "pos.endpoint"),
+
+    // Preferences
     TRAY_NOTIFICATIONS(PREFERENCES, "Show verbose connect/disconnect notifications in the tray area", null, false,
         "tray.notifications"),
     TRAY_HEADLESS(PREFERENCES, "Start QZ Tray in headless (no user interface) mode", null, false,

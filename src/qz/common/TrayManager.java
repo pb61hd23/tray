@@ -228,7 +228,7 @@ public class TrayManager {
         // Slow to find printers the first time if a lot of printers are installed
         // Must run after JavaFX per https://github.com/qzind/tray/issues/924
         if (getPref(TRAY_IDLE_PRINTERS)) {
-            performIfIdle((int)TimeUnit.SECONDS.toMillis(120), evt -> {
+            performIfIdle((int)TimeUnit.SECONDS.toMillis(120), _ -> {
                 log.debug("IDLE: Performing first run of find printers");
                 PrintServiceMatcher.getNativePrinterList(false, true);
             });
