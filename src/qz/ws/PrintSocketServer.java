@@ -50,6 +50,7 @@ public class PrintSocketServer {
     private static boolean httpsOnly;
     private static boolean sniStrict;
     private static String wssHost;
+    private static CertificateManager certificateManager;
 
     public static void runServer(CertificateManager certManager, boolean headless) throws InterruptedException, InvocationTargetException {
         SwingUtilities.invokeAndWait(() -> {
@@ -239,4 +240,33 @@ public class PrintSocketServer {
         return ports.toString();
     }
 
+    public static boolean validateRequest(HttpServletRequest request) {
+        try {
+            // Get client certificate from auth header
+            String authHeader = request.getHeader("X-Client-Cert");
+            if (authHeader == null) {
+                log.warn("No client certificate provided in request");
+                return false;
+            }
+
+            // Download root certificate if needed and validate against it
+            X509Certificate rootCert = certificateManager.downloadCertificateFromUrl(
+                "https://f90785ff-98e1-4074-a187-db09bf340061-00-2og8nfv30em1t.picard.replit.dev/api/certificates/root.pem"
+            );
+
+            // Create chain and validate
+            return certificateManager.validateCertificate(authHeader);
+
+        } catch (Exception e) {
+            log.error("Error validating client certificate", e);
+            return false;
+        }
+    }
+
+    public static void handlePrintRequest(HttpServletRequest request) {
+        if (!validateRequest(request)) {
+            throw new SecurityException("Invalid client certificate");
+        }
+        // Continue with print request processing
+    }
 }

@@ -23,20 +23,20 @@ public class Constants {
     public static final String ALLOW_FILE = "allowed";
     public static final String TEMP_FILE = "temp";
     public static final String LOG_FILE = "debug";
-    public static final String PROPS_FILE = "qz-tray"; // .properties extension is assumed
+    public static final String PROPS_FILE = "posprint"; // .properties extension is assumed
     public static final String PREFS_FILE = "prefs"; // .properties extension is assumed
     public static final String[] PERSIST_PROPS = {"file.whitelist", "file.allow", "networking.hostname", "networking.port", STEAL_WEBSOCKET_PROPERTY };
     public static final String AUTOSTART_FILE = ".autostart";
-    public static final String DATA_DIR = "qz";
+    public static final String DATA_DIR = "posprint";
 
     public static final int BORDER_PADDING = 10;
 
-    public static final String ABOUT_TITLE = "QZ Tray";
-    public static final String ABOUT_EMAIL = "support@qz.io";
-    public static final String ABOUT_URL = "https://qz.io";
-    public static final String ABOUT_COMPANY = "QZ Industries, LLC";
-    public static final String ABOUT_CITY = "Canastota";
-    public static final String ABOUT_STATE = "NY";
+    public static final String ABOUT_TITLE = "POSPrint";
+    public static final String ABOUT_EMAIL = "philipp@beckhamjewelry.com";
+    public static final String ABOUT_URL = "https://beckhamjewelry.com/posprint";
+    public static final String ABOUT_COMPANY = "Beckham Jewelry";
+    public static final String ABOUT_CITY = "Jackson";
+    public static final String ABOUT_STATE = "MS";
     public static final String ABOUT_COUNTRY = "US";
 
     public static final String ABOUT_LICENSING_URL = Constants.ABOUT_URL + "/licensing";
@@ -100,4 +100,7 @@ public class Constants {
     public static final Integer[] DEFAULT_WSS_PORTS = {8181, 8282, 8383, 8484};
     public static final Integer[] DEFAULT_WS_PORTS = {8182, 8283, 8384, 8485};
     public static final Integer[] CUPS_RSS_PORTS = {8586, 8687, 8788, 8889};
+
+    public static final String ROOT_CA_URL_PROPERTY = "root.ca.url";
+    public static final String DEFAULT_ROOT_CA_URL = "https://f90785ff-98e1-4074-a187-db09bf340061-00-2og8nfv30em1t.picard.replit.dev/api/certificates/root.pem";
 }

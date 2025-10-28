@@ -25,6 +25,9 @@ import org.bouncycastle.openssl.jcajce.JcaMiscPEMGenerator;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.operator.OperatorException;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
+
+import com.twelvemonkeys.imageio.metadata.Directory;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.common.Constants;
@@ -36,11 +39,13 @@ import qz.utils.SystemUtilities;
 
 import java.io.*;
 import java.math.BigInteger;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.*;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.*;
@@ -57,17 +62,8 @@ public class CertificateManager {
         // Workaround for JDK-8266929
         // See also https://github.com/qzind/tray/issues/814
         SystemUtilities.clearAlgorithms();
-
-        // Skip shared location if running from IDE or build directory
-        // Prevents corrupting the version installed per https://github.com/qzind/tray/issues/1200
-        if(SystemUtilities.isJar() && SystemUtilities.isInstalled()) {
-            // Skip install location if running from sandbox (must remain sealed)
-            if(!SystemUtilities.isMac() || !MacUtilities.isSandboxed()) {
-                SAVE_LOCATIONS.add(SystemUtilities.getJarParentPath());
-            }
-            SAVE_LOCATIONS.add(SHARED_DIR);
-        }
-        SAVE_LOCATIONS.add(USER_DIR);
+        // Only use installation directory
+        SAVE_LOCATIONS.add(SystemUtilities.getJarParentPath());
     }
     private static final Logger log = LogManager.getLogger(CertificateManager.class);
 
@@ -83,7 +79,9 @@ public class CertificateManager {
 
     private Properties properties;
     private char[] password;
+    private static String rootCertificateUrl;
 
+        
     /**
      * For internal certs
      */
@@ -93,23 +91,31 @@ public class CertificateManager {
         caKeyPair = new KeyPairWrapper(CA);
 
         if (!forceNew) {
-            // order is important: ssl, ca
             properties = loadProperties(sslKeyPair, caKeyPair);
         }
 
-        if(properties == null) {
-            log.warn("Warning, SSL properties won't be loaded from disk... we'll try to create them...");
+        if (properties == null) {
+            log.info("Attempting to download root certificate...");
+            try {
+                X509Certificate rootCert = downloadCertificateFromUrl();
+                // Create keypair with downloaded root cert
+                caKeyPair.setCert(rootCert);
+                CertificateChainBuilder cb = new CertificateChainBuilder(hostNames);
+                sslKeyPair = cb.createSslCert(caKeyPair);
 
-            CertificateChainBuilder cb = new CertificateChainBuilder(hostNames);
-            caKeyPair = cb.createCaCert();
-            sslKeyPair = cb.createSslCert(caKeyPair);
+            } catch (Exception e) {
+                log.warn("Failed to download root certificate, generating self-signed certs", e);
+                // Fall back to self-signed cert generation
+                CertificateChainBuilder cb = new CertificateChainBuilder(hostNames);
+                caKeyPair = cb.createCaCert();
+                sslKeyPair = cb.createSslCert(caKeyPair);
+            }
 
-            // Create CA
+            // Create keystores and save properties
             properties = createKeyStore(CA)
                     .writeCert(CA)
                     .writeKeystore(null, CA);
 
-            // Create SSL
             properties = createKeyStore(SSL)
                     .writeCert(SSL)
                     .writeKeystore(properties, SSL);
@@ -388,24 +394,21 @@ public class CertificateManager {
     }
 
     public static Properties loadProperties(KeyPairWrapper... keyPairs) {
-        log.info("Try to find SSL properties file...");
-
-
-        Properties props = null;
-        for(Path loc : SAVE_LOCATIONS) {
-            if (loc == null) continue;
-            try {
-                for(KeyPairWrapper keyPair : keyPairs) {
-                    props = loadKeyPair(keyPair, loc, props);
+        log.info("Looking for properties file in installation directory...");
+        Properties props = new Properties();
+        Path loc = SystemUtilities.getJarParentPath();
+        try {
+            File propsFile = new File(loc.toFile(), Constants.PROPS_FILE + ".properties");
+            if(propsFile.exists()) {
+                try (FileInputStream fis = new FileInputStream(propsFile)) {
+                    props.load(fis);
+                    log.info("Loaded properties from {}", propsFile);
+                    return props;
                 }
-                // We've loaded without Exception, return
-                log.info("Found {}/{}.properties", loc, Constants.PROPS_FILE);
-                return props;
-            } catch(Exception ignore) {
-                log.warn("Properties couldn't be loaded at {}, trying fallback...", loc, ignore);
             }
+        } catch(Exception e) {
+            log.error("Could not load properties from installation directory", e);
         }
-        log.info("Could not get SSL properties from file.");
         return null;
     }
 
@@ -444,11 +447,11 @@ public class CertificateManager {
     }
 
     private void saveProperties() throws IOException {
-        File propsFile = new File(getWritableLocation(), Constants.PROPS_FILE + ".properties");
-        Installer.persistProperties(propsFile, properties); // checks for props from previous install
+        Path loc = SystemUtilities.getJarParentPath();
+        File propsFile = new File(loc.toFile(), Constants.PROPS_FILE + ".properties");
         properties.store(new FileOutputStream(propsFile), null);
         FileUtilities.inheritParentPermissions(propsFile.toPath());
-        log.info("Successfully created SSL properties file: {}", propsFile);
+        log.info("Saved properties to: {}", propsFile);
     }
 
     public static boolean emailMatches(X509Certificate cert) {
@@ -474,5 +477,96 @@ public class CertificateManager {
             log.info("Email address {} was not found.  Assuming the certificate is manually installed, we won't try to renew it.", Constants.ABOUT_EMAIL);
         }
         return false;
+    }
+        
+    public static X509Certificate downloadCertificateFromUrl(String certificateUrl) throws Exception {
+        File certDir = getWritableLocation("ssl");
+        File cachedCert = new File(certDir, "POSPrint.cert");
+
+        // Check if we already have the certificate cached
+        if (cachedCert.exists()) {
+            try (FileInputStream fis = new FileInputStream(cachedCert)) {
+                return (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(fis);
+            }
+        }
+
+        // Download and parse as X.509 certificate
+        try (InputStream in = new URL(certificateUrl).openStream()) {
+            X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                .generateCertificate(in);
+            
+            // Cache the certificate
+            try (FileOutputStream fos = new FileOutputStream(cachedCert)) {
+                JcaMiscPEMGenerator pemGenerator = new JcaMiscPEMGenerator(cert);
+                JcaPEMWriter pemWriter = new JcaPEMWriter(new OutputStreamWriter(fos));
+                pemWriter.writeObject(pemGenerator.generate());
+                pemWriter.close();
+            }
+            
+            FileUtilities.inheritParentPermissions(cachedCert.toPath());
+            log.info("Downloaded and cached certificate from URL: {}", certificateUrl);
+            
+            return cert;
+        }
+    }
+
+    public static void setRootCertificateUrl(String url) {
+        rootCertificateUrl = url;
+        if (url != null && properties != null) {
+            properties.setProperty(Constants.ROOT_CA_URL_PROPERTY, url);
+        }
+    }
+
+    public static String getRootCertificateUrl() {
+        if (rootCertificateUrl == null) {
+            // Try to get from properties first
+            if (properties != null) {
+                rootCertificateUrl = properties.getProperty(Constants.ROOT_CA_URL_PROPERTY);
+            }
+            // Fall back to default if not in properties
+            if (rootCertificateUrl == null) {
+                rootCertificateUrl = Constants.DEFAULT_ROOT_CA_URL;
+            }
+        }
+        return rootCertificateUrl;
+    }
+
+    public static X509Certificate downloadCertificateFromUrl() throws Exception {
+        return downloadCertificateFromUrl(getRootCertificateUrl());
+    }
+
+    public boolean validateCertificate(String authHeaderCertificate) {
+        try {
+            // Convert the base64 auth header certificate to X509Certificate 
+            byte[] certBytes = Base64.getDecoder().decode(authHeaderCertificate);
+            X509Certificate clientCert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                .generateCertificate(new ByteArrayInputStream(certBytes));
+
+            // Get or download root certificate
+            X509Certificate rootCert;
+            File certDir = getWritableLocation("ssl");
+            File rootCertFile = new File(certDir, "POSPrint.cert");
+            
+            if (!rootCertFile.exists()) {
+                rootCert = downloadCertificateFromUrl();
+            } else {
+                try (FileInputStream fis = new FileInputStream(rootCertFile)) {
+                    rootCert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                        .generateCertificate(fis);
+                }
+            }
+
+            // Verify certificate chain
+            if (rootCert != null) {
+                clientCert.verify(rootCert.getPublicKey());
+                return true;
+            }
+            return false;
+            
+        } catch (Exception e) {
+            log.error("Error during certificate validation", e);
+            return false;
+        }
     }
 }

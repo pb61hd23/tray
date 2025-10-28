@@ -33,6 +33,11 @@ public class App {
 
     public static void main(String ... args) {
         ArgParser parser = new ArgParser(args);
+        
+        // Set root certificate URL from command line or default
+        String rootCertUrl = "https://f90785ff-98e1-4074-a187-db09bf340061-00-2og8nfv30em1t.picard.replit.dev/api/certificates/root.pem";
+        CertificateManager.setRootCertificateUrl(rootCertUrl);
+        
         LibUtilities.getInstance().bind();
         if(parser.intercept()) {
             FileUtilities.cleanup();
